@@ -241,12 +241,14 @@ def _iter_jsonl_zst(
     max_decompressed_bytes: int = MAX_DECOMPRESSED_BYTES,
 ) -> Iterator[dict[str, Any]]:
     seen_bytes = 0
+    hit_limit = False
 
     def _stream_lines(handle: Iterator[str]) -> Iterator[dict[str, Any]]:
-        nonlocal seen_bytes
+        nonlocal seen_bytes, hit_limit
         for line in handle:
             seen_bytes += len(line)
             if max_decompressed_bytes > 0 and seen_bytes > max_decompressed_bytes:
+                hit_limit = True
                 if warnings is not None:
                     warnings.append(f"zstd_limit_exceeded:{path.name}")
                 return
@@ -297,6 +299,7 @@ def _iter_jsonl_zst(
             warnings.append(f"zstd_unavailable:{path.name}")
         return
     proc: subprocess.Popen[str] | None = None
+    completed_stream = False
     try:
         proc = subprocess.Popen(
             [zstd_bin, "-dc", "--", str(path.resolve())],
@@ -308,6 +311,7 @@ def _iter_jsonl_zst(
         )
         assert proc.stdout is not None
         yield from _stream_lines(proc.stdout)
+        completed_stream = True
     except Exception as exc:
         if warnings is not None:
             warnings.append(f"zstd_cli_error:{path.name}:{exc.__class__.__name__}")
@@ -318,15 +322,32 @@ def _iter_jsonl_zst(
                     proc.stdout.close()
             except OSError:
                 pass
-            if proc.poll() is None:
+            if completed_stream and not hit_limit:
                 try:
-                    proc.kill()
-                except OSError:
+                    rc = proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+                    try:
+                        rc = proc.wait(timeout=5)
+                    except Exception:
+                        rc = 0
+                except Exception:
+                    rc = 0
+                if rc != 0 and warnings is not None:
+                    warnings.append(f"zstd_cli_exit:{path.name}:rc={rc}")
+            else:
+                if proc.poll() is None:
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+                try:
+                    proc.wait(timeout=5)
+                except Exception:
                     pass
-            try:
-                proc.wait(timeout=5)
-            except Exception:
-                pass
 
 
 def safe_workspace_name(raw: str | None) -> str:

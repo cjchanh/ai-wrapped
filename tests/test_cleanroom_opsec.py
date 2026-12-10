@@ -11,8 +11,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PKG_ROOT = REPO_ROOT / "ai_wrapped"
 
-# Explicitly allowed optional runtime imports (always guarded by try/except ImportError).
-ALLOWED_OPTIONAL_IMPORTS = {"zstandard", "cairosvg", "PIL", "tomli"}
+# Explicitly allowed optional / newer-stdlib runtime imports (always guarded by try/except ImportError).
+ALLOWED_OPTIONAL_IMPORTS = {"zstandard", "cairosvg", "PIL", "tomli", "tomllib", "compression"}
 
 
 def _top_level_imports(py_path: Path) -> list[tuple[str, bool]]:

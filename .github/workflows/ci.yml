@@ -40,21 +40,35 @@ jobs:
           from pathlib import Path
 
           stdlib = set(sys.stdlib_module_names) | {"ai_wrapped", "__future__"}
-          optional_allowed = {"zstandard"}
+          optional_allowed = {"zstandard", "cairosvg", "compression", "tomllib"}
           violations = []
+
+          def walk(node: ast.AST, path: Path, in_try: bool = False) -> None:
+              if isinstance(node, ast.Try):
+                  for stmt in node.body:
+                      walk(stmt, path, in_try=True)
+                  for handler in node.handlers:
+                      for stmt in handler.body:
+                          walk(stmt, path, in_try=in_try)
+                  for stmt in node.orelse + node.finalbody:
+                      walk(stmt, path, in_try=in_try)
+                  return
+              if isinstance(node, ast.Import):
+                  for alias in node.names:
+                      top = alias.name.split(".")[0]
+                      if top not in stdlib and not (in_try and top in optional_allowed):
+                          violations.append(f"{path}:{node.lineno}: import {alias.name} (in_try={in_try})")
+              elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                  top = node.module.split(".")[0]
+                  if top not in stdlib and not (in_try and top in optional_allowed):
+                      violations.append(f"{path}:{node.lineno}: from {node.module} import ... (in_try={in_try})")
+              for child in ast.iter_child_nodes(node):
+                  walk(child, path, in_try=in_try)
+
           for root in ("ai_wrapped", "examples"):
               for path in sorted(Path(root).rglob("*.py")):
                   tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-                  for node in ast.walk(tree):
-                      if isinstance(node, ast.Import):
-                          for alias in node.names:
-                              top = alias.name.split(".")[0]
-                              if top not in stdlib and top not in optional_allowed:
-                                  violations.append(f"{path}:{node.lineno}: import {alias.name}")
-                      elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                          top = node.module.split(".")[0]
-                          if top not in stdlib and top not in optional_allowed:
-                              violations.append(f"{path}:{node.lineno}: from {node.module} import ...")
+                  walk(tree, path)
           if violations:
               print("Non-stdlib runtime imports detected:")
               for v in violations:
@@ -66,13 +80,14 @@ jobs:
       - name: Run test suite
         run: pytest -v
 
-      - name: Fresh-clone demo, creator pack & privacy audit smoke
+      - name: Fresh-clone demo, creator pack, MCP & privacy audit smoke
         run: |
           python -m ai_wrapped demo \
             --theme editorial \
             --out /tmp/ci_wrapped.html \
             --card /tmp/ci_card.svg \
             --export-pack /tmp/ci_pack
+          python -m ai_wrapped mcp --self-test
           python -m ai_wrapped audit-privacy \
             /tmp/ci_wrapped.html \
             /tmp/ci_card.svg \
