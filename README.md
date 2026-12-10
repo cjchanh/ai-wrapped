@@ -1,5 +1,6 @@
 # `ai-wrapped`
 
+[![CI](https://github.com/cjchanh/ai-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/cjchanh/ai-wrapped/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20stdlib--only-2ea44f.svg)](pyproject.toml)
@@ -7,6 +8,10 @@
 [![Privacy by Default](https://img.shields.io/badge/Privacy-ON%20by%20Default-6f42c1.svg)](#privacy-by-default-guarantees)
 
 **Tokens joined to git output and real cash, every number traceable to its source — 100% offline, privacy ON by default, with Canva/Figma creator packs and a zero-dependency MCP server.**
+
+<p align="center">
+  <img src="docs/assets/preview-editorial-hero.png" alt="ai-wrapped Editorial Hero Slide showing Fresh I/O tokens, Gross Total tokens, Shipped Commits, Real Cash Paid, and a torn-paper Receipt Strip" width="100%" />
+</p>
 
 `ai-wrapped` turns your local AI coding logs, git repositories, optional real cash ledger, and upstream JSON exports (`ccusage`, `tokscale`, `CodeBurn`) into:
 - A self-contained offline HTML Wrapped deck (`--theme editorial` or `--theme midnight`) with a torn-paper monospace **Receipt Strip** on every slide
@@ -16,13 +21,32 @@
 
 ---
 
+## Visual Tour *(100% Synthetic Demo)*
+
+| Editorial Color-Blocked Heatmap & Receipt | Midnight Dark Theme & 24-Hour Polar Clock |
+| :---: | :---: |
+| ![Editorial Consistency Heatmap](docs/assets/preview-editorial-trajectory.png) | ![Midnight 24-Hour Polar Clock](docs/assets/preview-midnight-theme.png) |
+
+| Live `9:16` Vertical Story Preview Mode | `1200×630` OpenGraph Share Card (`SVG` / `PNG`) |
+| :---: | :---: |
+| ![Live 9:16 Vertical Story Mode](docs/assets/preview-story-mode.png) | ![OpenGraph Social Card](docs/assets/social-card-og.png) |
+
+<details>
+<summary><strong>Preview <code>1080×1920</code> Vertical Story Poster (Canva / Figma Layered SVG)</strong></summary>
+<p align="center">
+  <img src="docs/assets/story-card-vertical.png" alt="1080x1920 Vertical Story Poster Card with Fresh I/O vs Gross ratio, Top Models, Weekly Trajectory, and Receipt Strip" width="360" />
+</p>
+</details>
+
+---
+
 ## 1-Command Quickstart
 
 Run directly with `uvx` or from a fresh clone with zero third-party installs:
 
 ```bash
-# Instant zero-install run via uvx
-uvx ai-wrapped demo --out ai-wrapped-demo.html --card ai-wrapped-demo-card.svg
+# Instant zero-install run via uvx directly from GitHub
+uvx --from git+https://github.com/cjchanh/ai-wrapped ai-wrapped demo --out ai-wrapped-demo.html --card ai-wrapped-demo-card.svg
 
 # Or directly from a fresh clone (pure Python 3.10+ stdlib)
 python3 -m ai_wrapped demo --out examples/sample_wrapped.html --card examples/sample_card.svg
@@ -108,14 +132,14 @@ Add this to your MCP config (`~/.claude.json`, `.cursor/mcp.json`, or Codex MCP 
 }
 ```
 
-Or if installed via `pip` / `uvx`:
+Or run directly from GitHub via `uvx` (zero manual install):
 
 ```json
 {
   "mcpServers": {
     "ai-wrapped": {
       "command": "uvx",
-      "args": ["--from", "ai-wrapped", "ai-wrapped-mcp"]
+      "args": ["--from", "git+https://github.com/cjchanh/ai-wrapped", "ai-wrapped-mcp"]
     }
   }
 }
@@ -205,6 +229,7 @@ Every slide adapts cleanly to the data you supply — optional layers (`--spend`
 Open directly in any browser (no web server needed):
 - Deck: `examples/sample_wrapped.html`
 - Social card (`1200×630`): `examples/sample_card.svg`
+- Vertical story card (`1080×1920`): `examples/sample_story.svg`
 - Regenerate anytime: `python3 examples/generate_demo.py` or `python3 -m ai_wrapped demo --out examples/sample_wrapped.html --card examples/sample_card.svg`
 
 ---
