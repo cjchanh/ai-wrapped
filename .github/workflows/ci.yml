@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package with dev extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Syntax-check all Python modules
+        run: python -m compileall -q ai_wrapped examples tests
+
+      - name: Verify zero third-party runtime dependencies (AST check)
+        run: |
+          python - <<'PY'
+          import ast
+          import sys
+          from pathlib import Path
+
+          stdlib = set(sys.stdlib_module_names) | {"ai_wrapped", "__future__"}
+          optional_allowed = {"zstandard"}
+          violations = []
+          for root in ("ai_wrapped", "examples"):
+              for path in sorted(Path(root).rglob("*.py")):
+                  tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                  for node in ast.walk(tree):
+                      if isinstance(node, ast.Import):
+                          for alias in node.names:
+                              top = alias.name.split(".")[0]
+                              if top not in stdlib and top not in optional_allowed:
+                                  violations.append(f"{path}:{node.lineno}: import {alias.name}")
+                      elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                          top = node.module.split(".")[0]
+                          if top not in stdlib and top not in optional_allowed:
+                              violations.append(f"{path}:{node.lineno}: from {node.module} import ...")
+          if violations:
+              print("Non-stdlib runtime imports detected:")
+              for v in violations:
+                  print("  -", v)
+              raise SystemExit(1)
+          print("Zero-dependency AST check PASSED.")
+          PY
+
+      - name: Run test suite
+        run: pytest -v
+
+      - name: Fresh-clone demo, creator pack & privacy audit smoke
+        run: |
+          python -m ai_wrapped demo \
+            --theme editorial \
+            --out /tmp/ci_wrapped.html \
+            --card /tmp/ci_card.svg \
+            --export-pack /tmp/ci_pack
+          python -m ai_wrapped audit-privacy \
+            /tmp/ci_wrapped.html \
+            /tmp/ci_card.svg \
+            /tmp/ci_pack/canva_bulk_create.csv \
+            /tmp/ci_pack/share_digest.md \
+            /tmp/ci_pack/video_storyboard.json

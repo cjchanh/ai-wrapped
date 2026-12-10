@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-wrapped"
+version = "0.1.0"
+description = "100% offline, privacy-first Year in AI digest: tokens joined to git output and real cash across 24 adapters, Canva/Figma creator packs, and a zero-dependency MCP server."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [{name = "ai-wrapped contributors"}]
+keywords = ["ai", "wrapped", "claude", "codex", "cursor", "opencode", "muse", "hermes", "antigravity", "analytics", "cli", "mcp", "canva", "figma"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/cjchanh/ai-wrapped"
+Repository = "https://github.com/cjchanh/ai-wrapped"
+Issues = "https://github.com/cjchanh/ai-wrapped/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+ai-wrapped = "ai_wrapped.cli:main"
+ai-wrapped-mcp = "ai_wrapped.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["ai_wrapped*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" aria-label="Year in AI 2026 Story Card">
+  <defs>
+    <radialGradient id="sOrb1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#C8FF2E" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#C8FF2E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sOrb2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22E5FF" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#22E5FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="storySpark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C8FF2E" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#C8FF2E" stop-opacity="0.02"/>
+    </linearGradient>
+    <pattern id="zzStory" width="24" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 14 L12 0 L24 14 Z" fill="#F3EEE3"/>
+    </pattern>
+  </defs>
+
+  <g id="layer-background">
+    <rect width="1080" height="1920" fill="#0D0B1A"/>
+    <circle cx="920" cy="140" r="300" fill="url(#sOrb1)"/>
+    <circle cx="150" cy="1680" r="280" fill="url(#sOrb2)"/>
+  </g>
+
+  <g id="layer-header">
+    <circle cx="76" cy="76" r="7" fill="#C8FF2E"/>
+    <text x="96" y="82" fill="#C8FF2E" font-size="16" font-weight="800" letter-spacing="2.2" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">AI WRAPPED · 2026-01-01 → 2026-12-31</text>
+    <text x="64" y="162" fill="#F3EEE3" font-size="62" font-weight="900" letter-spacing="-2" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">Year in AI 2026</text>
+    <rect x="64" y="184" width="460" height="40" rx="20" fill="rgba(200,255,46,0.14)" stroke="#C8FF2E" stroke-opacity="0.55"/>
+    <text x="294" y="210" text-anchor="middle" fill="#C8FF2E" font-size="15" font-weight="800" letter-spacing="1.8" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">MULTI-AGENT ARCHITECT</text>
+  </g>
+
+  <g id="layer-hero-kpis">
+    <rect x="64" y="248" width="952" height="204" rx="24" fill="rgba(243,238,227,0.06)" stroke="rgba(200,255,46,0.45)"/>
+    <text x="92" y="284" fill="#C8FF2E" font-size="14" font-weight="800" letter-spacing="1.8" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">FRESH I/O (INPUT + OUTPUT + REASONING)</text>
+    <text x="92" y="370" fill="#C8FF2E" font-size="88" font-weight="900" letter-spacing="-3" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">2.84B</text>
+    <text x="988" y="336" text-anchor="end" fill="#22E5FF" font-size="30" font-weight="800" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">GROSS 20.30B</text>
+    <text x="988" y="370" text-anchor="end" fill="#C2BCD3" font-size="18" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">86.0% prompt cache · 872.7M out</text>
+    <rect x="92" y="406" width="896" height="12" rx="6" fill="rgba(34,229,255,0.28)"/>
+    <rect x="92" y="406" width="125.4" height="12" rx="6" fill="#C8FF2E"/>
+
+    <rect x="64" y="476" width="464" height="104" rx="20" fill="rgba(243,238,227,0.055)" stroke="rgba(243,238,227,0.12)"/>
+    <text x="92" y="506" fill="#C2BCD3" font-size="13" font-weight="700" letter-spacing="1.4" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">CODE SHIPPED</text>
+    <text x="92" y="558" fill="#22E5FF" font-size="42" font-weight="900" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">1,534</text>
+    <text x="502" y="556" text-anchor="end" fill="#C2BCD3" font-size="15" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">commits · 8 repos</text>
+
+    <rect x="552" y="476" width="464" height="104" rx="20" fill="rgba(243,238,227,0.055)" stroke="rgba(243,238,227,0.12)"/>
+    <text x="580" y="506" fill="#C2BCD3" font-size="13" font-weight="700" letter-spacing="1.4" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">ACTIVE CADENCE</text>
+    <text x="580" y="558" fill="#2EE59D" font-size="42" font-weight="900" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">352/365</text>
+    <text x="990" y="556" text-anchor="end" fill="#C2BCD3" font-size="15" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">59d streak</text>
+
+    <rect x="64" y="598" width="464" height="96" rx="20" fill="rgba(243,238,227,0.055)" stroke="rgba(243,238,227,0.12)"/>
+    <text x="92" y="626" fill="#C2BCD3" font-size="13" font-weight="700" letter-spacing="1.4" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">REAL CASH PAID</text>
+    <text x="92" y="674" fill="#FF9A1F" font-size="38" font-weight="900" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">$2,890</text>
+    <text x="502" y="672" text-anchor="end" fill="#C2BCD3" font-size="14" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">$1.88/commit</text>
+
+    <rect x="552" y="598" width="464" height="96" rx="20" fill="rgba(243,238,227,0.055)" stroke="rgba(243,238,227,0.12)"/>
+    <text x="580" y="626" fill="#C2BCD3" font-size="13" font-weight="700" letter-spacing="1.4" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">DETECTED SOURCES</text>
+    <text x="580" y="674" fill="#B983FF" font-size="38" font-weight="900" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">8 Tools</text>
+    <text x="990" y="672" text-anchor="end" fill="#C2BCD3" font-size="14" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">1,166 sessions</text>
+  </g>
+
+  <g id="layer-sources">
+    <rect x="64" y="920" width="952" height="356" rx="24" fill="rgba(243,238,227,0.05)" stroke="rgba(243,238,227,0.12)"/>
+    <text x="92" y="950" fill="#C2BCD3" font-size="13" font-weight="800" letter-spacing="1.6" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">TOP MODELS</text>
+    <text x="92" y="972" fill="#C8FF2E" font-size="16" font-weight="900" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">01</text><text x="132" y="972" fill="#F3EEE3" font-size="20" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">claude-sonnet-4-6</text><text x="988" y="972" text-anchor="end" fill="#F3EEE3" font-size="18" font-weight="800" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">6.90B</text><rect x="132" y="984" width="856" height="8" rx="4" fill="rgba(243,238,227,0.09)"/><rect x="132" y="984" width="856.0" height="8" rx="4" fill="#C8FF2E"/><text x="92" y="1034" fill="#22E5FF" font-size="16" font-weight="900" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">02</text><text x="132" y="1034" fill="#F3EEE3" font-size="20" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">claude-opus-4-6</text><text x="988" y="1034" text-anchor="end" fill="#F3EEE3" font-size="18" font-weight="800" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">4.26B</text><rect x="132" y="1046" width="856" height="8" rx="4" fill="rgba(243,238,227,0.09)"/><rect x="132" y="1046" width="528.7" height="8" rx="4" fill="#22E5FF"/><text x="92" y="1096" fill="#B983FF" font-size="16" font-weight="900" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">03</text><text x="132" y="1096" fill="#F3EEE3" font-size="20" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">gpt-5.3-codex</text><text x="988" y="1096" text-anchor="end" fill="#F3EEE3" font-size="18" font-weight="800" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">3.45B</text><rect x="132" y="1108" width="856" height="8" rx="4" fill="rgba(243,238,227,0.09)"/><rect x="132" y="1108" width="428.0" height="8" rx="4" fill="#B983FF"/><text x="92" y="1158" fill="#2EE59D" font-size="16" font-weight="900" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">04</text><text x="132" y="1158" fill="#F3EEE3" font-size="20" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">gemini-3.1-pro</text><text x="988" y="1158" text-anchor="end" fill="#F3EEE3" font-size="18" font-weight="800" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">2.64B</text><rect x="132" y="1170" width="856" height="8" rx="4" fill="rgba(243,238,227,0.09)"/><rect x="132" y="1170" width="327.3" height="8" rx="4" fill="#2EE59D"/><text x="92" y="1220" fill="#FF9A1F" font-size="16" font-weight="900" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">05</text><text x="132" y="1220" fill="#F3EEE3" font-size="20" font-weight="700" font-family="-apple-system,BlinkMacSystemFont,SF Pro Display,Segoe UI,Helvetica Neue,sans-serif">deepseek-v4</text><text x="988" y="1220" text-anchor="end" fill="#F3EEE3" font-size="18" font-weight="800" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">1.62B</text><rect x="132" y="1232" width="856" height="8" rx="4" fill="rgba(243,238,227,0.09)"/><rect x="132" y="1232" width="201.4" height="8" rx="4" fill="#FF9A1F"/>
+  </g>
+
+  <g id="layer-sparkline">
+    <rect x="64" y="1360" width="952" height="280" rx="24" fill="rgba(243,238,227,0.05)" stroke="rgba(243,238,227,0.12)"/>
+    <text x="92" y="1392" fill="#C2BCD3" font-size="13" font-weight="800" letter-spacing="1.6" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">WEEKLY TRAJECTORY</text>
+    <path d="M 92.0 1603.6 L 109.2 1591.9 L 126.5 1596.7 L 143.7 1589.6 L 160.9 1586.9 L 178.2 1584.0 L 195.4 1583.2 L 212.6 1572.4 L 229.8 1556.2 L 247.1 1570.7 L 264.3 1547.8 L 281.5 1553.2 L 298.8 1555.6 L 316.0 1553.9 L 333.2 1552.4 L 350.5 1560.3 L 367.7 1529.5 L 384.9 1553.5 L 402.2 1538.9 L 419.4 1534.4 L 436.6 1548.8 L 453.8 1524.5 L 471.1 1526.9 L 488.3 1527.9 L 505.5 1484.0 L 522.8 1533.3 L 540.0 1519.6 L 557.2 1537.7 L 574.5 1513.3 L 591.7 1484.0 L 608.9 1507.6 L 626.2 1510.0 L 643.4 1511.0 L 660.6 1499.7 L 677.8 1513.6 L 695.1 1477.9 L 712.3 1489.4 L 729.5 1457.7 L 746.8 1501.4 L 764.0 1483.8 L 781.2 1489.9 L 798.5 1528.8 L 815.7 1466.2 L 832.9 1448.3 L 850.2 1438.6 L 867.4 1435.7 L 884.6 1495.1 L 901.8 1458.1 L 919.1 1461.1 L 936.3 1437.4 L 953.5 1418.0 L 970.8 1419.1 L 988.0 1545.8 L 988.0 1618.0 L 92.0 1618.0 Z" fill="url(#storySpark)"/><path d="M 92.0 1603.6 L 109.2 1591.9 L 126.5 1596.7 L 143.7 1589.6 L 160.9 1586.9 L 178.2 1584.0 L 195.4 1583.2 L 212.6 1572.4 L 229.8 1556.2 L 247.1 1570.7 L 264.3 1547.8 L 281.5 1553.2 L 298.8 1555.6 L 316.0 1553.9 L 333.2 1552.4 L 350.5 1560.3 L 367.7 1529.5 L 384.9 1553.5 L 402.2 1538.9 L 419.4 1534.4 L 436.6 1548.8 L 453.8 1524.5 L 471.1 1526.9 L 488.3 1527.9 L 505.5 1484.0 L 522.8 1533.3 L 540.0 1519.6 L 557.2 1537.7 L 574.5 1513.3 L 591.7 1484.0 L 608.9 1507.6 L 626.2 1510.0 L 643.4 1511.0 L 660.6 1499.7 L 677.8 1513.6 L 695.1 1477.9 L 712.3 1489.4 L 729.5 1457.7 L 746.8 1501.4 L 764.0 1483.8 L 781.2 1489.9 L 798.5 1528.8 L 815.7 1466.2 L 832.9 1448.3 L 850.2 1438.6 L 867.4 1435.7 L 884.6 1495.1 L 901.8 1458.1 L 919.1 1461.1 L 936.3 1437.4 L 953.5 1418.0 L 970.8 1419.1 L 988.0 1545.8" fill="none" stroke="#C8FF2E" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <g id="layer-receipt-footer">
+    <rect x="0" y="1818" width="1080" height="14" fill="url(#zzStory)"/>
+    <rect x="0" y="1832" width="1080" height="88" fill="#F3EEE3"/>
+    <text x="64" y="1876" fill="#0D0B1A" font-size="15" font-weight="800" letter-spacing="1" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">RECEIPT · EVERY NUMBER CARRIES ITS SOURCE</text>
+    <text x="1016" y="1876" text-anchor="end" fill="#0D0B1A" font-size="15" font-weight="700" font-family="SF Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">AI-WRAPPED · PUBLIC</text>
+  </g>
+</svg>

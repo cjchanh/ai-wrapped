@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+*.local.html
+*.local.json
+ai-wrapped-demo*.html
+ai-wrapped-demo*.svg
+ai-wrapped-demo*.png
