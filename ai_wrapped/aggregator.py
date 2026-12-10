@@ -80,7 +80,10 @@ def _extract_adapter_rollups(
 
     if skip_agent_days and res.events:
         # Event-level deduplication by (normalized agent, day) against native local adapters.
+        ev_all_days: set[str] = set()
         for ev in res.events:
+            if ev.day:
+                ev_all_days.add(ev.day)
             ev_agent = _normalize_agent_slug(ev.agent or res.agent or "")
             if ev.day and (ev_agent, ev.day) in skip_agent_days:
                 deduped_days_set.add((ev_agent, ev.day))
@@ -105,6 +108,32 @@ def _extract_adapter_rollups(
                 cache_write_tokens=ev.cache_write_tokens,
                 reasoning_tokens=ev.reasoning_tokens,
             )
+        # Preserve any summary-only daily rollups not covered by res.events.
+        if res.daily_tokens:
+            agent_key = _normalize_agent_slug(res.agent or "")
+            has_summary_only = False
+            for d, b in res.daily_tokens.items():
+                if not d or d in ev_all_days:
+                    continue
+                if (agent_key, d) in skip_agent_days:
+                    deduped_days_set.add((agent_key, d))
+                    continue
+                tb = TokenBucket()
+                tb.add(b)
+                daily[d] = tb
+                has_summary_only = True
+            if has_summary_only:
+                if res.hourly_tokens:
+                    for h, tok in res.hourly_tokens.items():
+                        hi = int(h)
+                        if 0 <= hi <= 23 and tok > 0 and hi not in hourly:
+                            hourly[hi] = int(tok)
+                if res.models:
+                    for m, b in res.models.items():
+                        if m not in models and b.total_tokens > 0:
+                            mb = TokenBucket()
+                            mb.add(b)
+                            models[m] = mb
         return daily, hourly, models, len(deduped_days_set)
 
     if res.daily_tokens:
@@ -246,24 +275,30 @@ def deduplicate_upstream_results(
                 d: tb for d, tb in d_map.items() if (not since or d >= since) and (not until or d <= until)
             }
         kept_events = []
+        dropped_events = []
         for ev in res.events:
             ev_slug = _normalize_agent_slug(ev.agent or res.agent or "")
             if is_up and ev.day and (ev_slug, ev.day) in skip:
+                dropped_events.append(ev)
                 continue
             if since and ev.day and ev.day < since:
+                dropped_events.append(ev)
                 continue
             if until and ev.day and ev.day > until:
+                dropped_events.append(ev)
                 continue
             kept_events.append(ev)
 
         if kept_events:
-            h_map = {}
-            m_map = {}
+            event_days = {ev.day for ev in kept_events if ev.day}
+            summary_only_days = set(d_map.keys()) - event_days
+            ev_hourly: dict[int, int] = {}
+            ev_models: dict[str, TokenBucket] = {}
             for ev in kept_events:
                 if ev.hour is not None and 0 <= ev.hour <= 23:
-                    h_map[ev.hour] = h_map.get(ev.hour, 0) + ev.total_tokens
+                    ev_hourly[ev.hour] = ev_hourly.get(ev.hour, 0) + ev.total_tokens
                 m_key = (ev.model or "unknown").strip() or "unknown"
-                mb = m_map.setdefault(m_key, TokenBucket())
+                mb = ev_models.setdefault(m_key, TokenBucket())
                 mb.add_counts(
                     input_tokens=ev.input_tokens,
                     output_tokens=ev.output_tokens,
@@ -271,6 +306,70 @@ def deduplicate_upstream_results(
                     cache_write_tokens=ev.cache_write_tokens,
                     reasoning_tokens=ev.reasoning_tokens,
                 )
+
+            if not summary_only_days and ev_hourly:
+                h_map = ev_hourly
+            else:
+                orig_h: dict[int, int] = {
+                    int(h): int(tok)
+                    for h, tok in h_map.items()
+                    if 0 <= int(h) <= 23 and int(tok) > 0
+                }
+                if not orig_h and res.hourly_tokens:
+                    for h, tok in res.hourly_tokens.items():
+                        hi = int(h)
+                        if 0 <= hi <= 23 and int(tok) > 0:
+                            orig_h[hi] = int(tok)
+                if orig_h:
+                    dropped_h: dict[int, int] = {}
+                    for ev in dropped_events:
+                        if ev.hour is not None and 0 <= ev.hour <= 23 and ev.total_tokens > 0:
+                            dropped_h[ev.hour] = dropped_h.get(ev.hour, 0) + ev.total_tokens
+                    if dropped_h:
+                        all_ev_h = dict(ev_hourly)
+                        for hr, tok in dropped_h.items():
+                            all_ev_h[hr] = all_ev_h.get(hr, 0) + tok
+                        if all(orig_h.get(hr, 0) >= tot for hr, tot in all_ev_h.items()):
+                            for hr, tok in dropped_h.items():
+                                rem = orig_h.get(hr, 0) - tok
+                                if rem > 0:
+                                    orig_h[hr] = rem
+                                else:
+                                    orig_h.pop(hr, None)
+                    for hr, tok in ev_hourly.items():
+                        if hr not in orig_h or tok > orig_h[hr]:
+                            orig_h[hr] = tok
+                    h_map = orig_h
+                else:
+                    h_map = ev_hourly
+
+            if not summary_only_days:
+                m_map = ev_models
+            else:
+                merged_m: dict[str, TokenBucket] = {}
+                for m_key, mb in ev_models.items():
+                    tb = TokenBucket()
+                    tb.add(mb)
+                    merged_m[m_key] = tb
+                source_models = m_map or res.models
+                if source_models:
+                    dropped_model_totals: dict[str, int] = {}
+                    for ev in dropped_events:
+                        dm_key = (ev.model or "unknown").strip() or "unknown"
+                        dropped_model_totals[dm_key] = (
+                            dropped_model_totals.get(dm_key, 0) + ev.total_tokens
+                        )
+                    for m_key, mb in source_models.items():
+                        if m_key not in merged_m and mb.total_tokens > 0:
+                            if (
+                                m_key in dropped_model_totals
+                                and mb.total_tokens <= dropped_model_totals[m_key]
+                            ):
+                                continue
+                            tb = TokenBucket()
+                            tb.add(mb)
+                            merged_m[m_key] = tb
+                m_map = merged_m
         elif not d_map:
             h_map = {}
             m_map = {}

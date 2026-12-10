@@ -1052,7 +1052,11 @@ def _cmd_export_pack(args: argparse.Namespace) -> int:
 def _cmd_mcp(args: argparse.Namespace) -> int:
     from ai_wrapped.mcp_server import main as mcp_main
 
-    mcp_argv = ["--self-test"] if getattr(args, "self_test", False) else []
+    mcp_argv: list[str] = []
+    if getattr(args, "self_test", False):
+        mcp_argv.append("--self-test")
+    for root in getattr(args, "allow_roots", None) or []:
+        mcp_argv.extend(["--allow-root", str(root)])
     return int(mcp_main(mcp_argv))
 
 
@@ -1237,6 +1241,16 @@ def build_parser() -> argparse.ArgumentParser:
     # mcp
     p_mcp = sub.add_parser("mcp", help="Run the zero-dependency stdio JSON-RPC 2.0 MCP server.")
     p_mcp.add_argument("--self-test", action="store_true", help="Run built-in stdio MCP self-test and exit.")
+    p_mcp.add_argument(
+        "--allow-root",
+        action="append",
+        dest="allow_roots",
+        help=(
+            "Explicit allowed root directory for MCP read/write confinement (repeatable). "
+            "When set (or when AI_WRAPPED_MCP_ROOTS is set), BOTH read and write access "
+            "are strictly restricted to these roots."
+        ),
+    )
     p_mcp.set_defaults(func=_cmd_mcp)
 
     # demo

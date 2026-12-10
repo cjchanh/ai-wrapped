@@ -85,6 +85,15 @@ _SSH_PUBKEY_RE = re.compile(
 _URL_CRED_RE = re.compile(
     r"\b[a-z][a-z0-9+.-]{1,15}://[^\s/@\"'<>:]{1,64}:[^\s/@\"'<>]{1,128}@[^\s\"'<>]+"
 )
+_WEBHOOK_URL_RE = re.compile(
+    r"(?:"
+    r"https://hooks\.slack\.com/services/[A-Za-z0-9/_-]{12,}"
+    r"|https://(?:discord|discordapp)\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{16,}"
+    r"|https://hooks\.zapier\.com/hooks/catch/[A-Za-z0-9/_-]{8,}"
+    r"|https://[A-Za-z0-9.-]{1,253}\.webhook\.office\.com/webhookb2/[A-Za-z0-9@/_-]{16,}"
+    r")",
+    re.IGNORECASE,
+)
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _HOME_PATH_RE = re.compile(
     r"(?:/Users/[A-Za-z0-9._-]+(?:/[^\n\"'`,;)}\]<>]*)?"
@@ -110,6 +119,11 @@ _SECRET_PREFIX_RE = re.compile(
     r"|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"
     r"|\bAIza[0-9A-Za-z_-]{20,}\b"
     r")"
+)
+_LABELED_SECRET_RE = re.compile(
+    r"\b(?:aws_secret_access_key|secret_access_key|client_secret|api_secret|private_token)"
+    r"[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9/+=_-]{24,}[\"']?",
+    re.IGNORECASE,
 )
 _PRIVATE_PATH_RE = re.compile(
     r"(?:/\.ssh(?:/[^\s\"'`,;)}\]<>]*)?"
@@ -140,9 +154,11 @@ _REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("private_key", _PRIVATE_KEY_RE, "[REDACTED_KEY]"),
     ("ssh_public_key", _SSH_PUBKEY_RE, "[REDACTED_SSH_KEY]"),
     ("url_credential", _URL_CRED_RE, "[REDACTED_URL_CRED]"),
+    ("webhook_url", _WEBHOOK_URL_RE, "[REDACTED_WEBHOOK]"),
     ("jwt", _JWT_RE, "[REDACTED_JWT]"),
     ("bearer_token", _BEARER_RE, "[REDACTED_AUTH]"),
     ("api_key_or_token", _SECRET_PREFIX_RE, "[REDACTED_SECRET]"),
+    ("labeled_secret", _LABELED_SECRET_RE, "[REDACTED_SECRET]"),
     ("email", _EMAIL_RE, "[REDACTED_EMAIL]"),
     ("home_path", _HOME_PATH_RE, "[REDACTED_PATH]"),
     ("private_path", _PRIVATE_PATH_RE, "[REDACTED_PRIVATE_PATH]"),

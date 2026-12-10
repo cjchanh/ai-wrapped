@@ -16,6 +16,7 @@ from ai_wrapped.adapters.base import (
     in_date_range,
     open_sqlite_ro,
     parse_timestamp,
+    quote_sqlite_ident,
     safe_float,
     safe_workspace_name,
 )
@@ -183,9 +184,10 @@ class DevinAdapter(BaseAdapter):
                     }
                     if "sessions" in tables:
                         cols = {r[1] for r in con.execute("PRAGMA table_info(sessions)").fetchall()}
-                        sel = ["id"]
+                        sel = [quote_sqlite_ident("id")]
                         for c in ("working_directory", "model", "created_at", "last_activity_at", "metadata"):
-                            sel.append(c if c in cols else f"NULL AS {c}")
+                            qc = quote_sqlite_ident(c)
+                            sel.append(qc if c in cols else f"NULL AS {qc}")
                         for row in con.execute(f"SELECT {', '.join(sel)} FROM sessions"):
                             sid = str(row["id"] or "")
                             if not sid or sid in session_meta:

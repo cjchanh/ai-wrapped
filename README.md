@@ -145,6 +145,26 @@ Or run directly from GitHub via `uvx` (zero manual install):
 }
 ```
 
+### 3. MCP Trust Boundary
+
+The local `stdio` MCP server confines filesystem access so model-generated tool arguments cannot escape your intended workspace:
+
+- **Default policy:** Writes (`out_dir`) are confined to the current working directory (`cwd`); reads (`file_path`, `home`, `repos`, `spend`, `import_upstream`) are confined to `[cwd, home]`.
+- **Strict policy (recommended):** Pass one or more `--allow-root <dir>` flags (repeatable) or set `AI_WRAPPED_MCP_ROOTS` (`:`-separated on POSIX, `;`-separated on Windows). Both reads and writes are then strictly restricted to those roots with no implicit `cwd` or `home` fallback:
+
+```json
+{
+  "mcpServers": {
+    "ai-wrapped": {
+      "command": "python3",
+      "args": ["-m", "ai_wrapped", "mcp", "--allow-root", "/path/to/workspace"]
+    }
+  }
+}
+```
+
+All paths are canonicalized with `os.path.realpath()` (blocking symlink escapes and `..` traversals), and `ai_wrapped_audit_privacy` file reads fail closed above `10 MiB`. See [SECURITY.md](SECURITY.md) for the full threat model and responsible disclosure policy.
+
 ---
 
 ## Why `ai-wrapped`?

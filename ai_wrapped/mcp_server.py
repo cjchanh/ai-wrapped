@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import re
 import sys
 from collections import defaultdict
@@ -39,6 +40,131 @@ from ai_wrapped.schema import TokenBucket, WrappedReport
 from ai_wrapped.spend_categories import classify_work, compute_spend_summary, load_spend_records
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
+MAX_AUDIT_FILE_BYTES = 10 * 1024 * 1024  # 10 MiB cap for ai_wrapped_audit_privacy file reads
+MCP_ROOTS_ENV_VAR = "AI_WRAPPED_MCP_ROOTS"
+
+_CONFIGURED_ALLOWED_ROOTS: tuple[str, ...] | None = None
+
+
+def _normalize_root_path(raw: str | Path) -> str:
+    expanded = os.path.expanduser(str(raw).strip())
+    return os.path.realpath(expanded)
+
+
+def configure_allowed_roots(roots: Sequence[str | Path] | None) -> tuple[str, ...] | None:
+    """Configure explicit allowed roots for MCP read and write confinement.
+
+    When set to a non-empty sequence, BOTH read and write operations are strictly
+    confined to those roots (no implicit ``cwd`` or ``home`` fallback). Passing
+    ``None`` or an empty sequence clears the explicit override so
+    ``AI_WRAPPED_MCP_ROOTS`` or the default policy applies.
+    """
+    global _CONFIGURED_ALLOWED_ROOTS
+    if not roots:
+        _CONFIGURED_ALLOWED_ROOTS = None
+        return None
+    normalized: list[str] = []
+    for item in roots:
+        s = str(item or "").strip()
+        if not s:
+            continue
+        real = _normalize_root_path(s)
+        if real not in normalized:
+            normalized.append(real)
+    _CONFIGURED_ALLOWED_ROOTS = tuple(normalized) if normalized else None
+    return _CONFIGURED_ALLOWED_ROOTS
+
+
+def _get_configured_roots() -> tuple[str, ...] | None:
+    if _CONFIGURED_ALLOWED_ROOTS is not None:
+        return _CONFIGURED_ALLOWED_ROOTS
+    env_raw = os.environ.get(MCP_ROOTS_ENV_VAR, "")
+    if not env_raw.strip():
+        return None
+    normalized: list[str] = []
+    for part in env_raw.split(os.pathsep):
+        s = part.strip()
+        if not s:
+            continue
+        real = _normalize_root_path(s)
+        if real not in normalized:
+            normalized.append(real)
+    return tuple(normalized) if normalized else None
+
+
+def _get_allowed_roots(mode: str) -> tuple[str, ...]:
+    configured = _get_configured_roots()
+    if configured is not None:
+        return configured
+    cwd_real = os.path.realpath(str(Path.cwd()))
+    if mode == "write":
+        return (cwd_real,)
+    home_real = os.path.realpath(str(Path.home()))
+    if home_real == cwd_real:
+        return (cwd_real,)
+    return (cwd_real, home_real)
+
+
+def _is_within_root(target_real: str, root_real: str) -> bool:
+    if target_real == root_real:
+        return True
+    prefix = root_real if root_real.endswith(os.sep) else root_real + os.sep
+    return target_real.startswith(prefix)
+
+
+def _resolve_confined_path(
+    raw_path: str | Path,
+    *,
+    mode: str,
+    field: str,
+) -> Path:
+    """Resolve ``raw_path`` via ``os.path.realpath`` and enforce MCP root confinement.
+
+    For non-existent targets (such as a new ``out_dir``), walks up to the nearest
+    existing ancestor (using ``os.path.lexists`` so dangling symlinks are resolved
+    too) and verifies containment via ``os.path.realpath``.
+    """
+    raw_str = str(raw_path or "").strip()
+    if not raw_str:
+        raise ValueError(f"{field} must be a non-empty path.")
+    if "\x00" in raw_str:
+        raise ValueError(f"{field} contains an invalid null byte.")
+
+    expanded = os.path.expanduser(raw_str)
+    if not os.path.isabs(expanded):
+        expanded = os.path.join(os.getcwd(), expanded)
+
+    roots = _get_allowed_roots(mode)
+    real_full = os.path.realpath(expanded)
+    if not any(_is_within_root(real_full, root) for root in roots):
+        raise ValueError(
+            f"Access denied: {field} is outside allowed MCP {mode} roots. "
+            "Configure --allow-root or AI_WRAPPED_MCP_ROOTS to permit this path."
+        )
+
+    if not os.path.lexists(expanded):
+        probe = expanded.rstrip(os.sep) or expanded
+        tail: list[str] = []
+        while probe and not os.path.lexists(probe):
+            parent, name = os.path.split(probe)
+            if parent == probe:
+                break
+            if name:
+                tail.append(name)
+            probe = parent
+        ancestor_real = os.path.realpath(probe)
+        rebuilt = (
+            os.path.normpath(os.path.join(ancestor_real, *reversed(tail)))
+            if tail
+            else ancestor_real
+        )
+        if not any(_is_within_root(rebuilt, root) for root in roots):
+            raise ValueError(
+                f"Access denied: {field} resolves outside allowed MCP {mode} roots. "
+                "Configure --allow-root or AI_WRAPPED_MCP_ROOTS to permit this path."
+            )
+
+    return Path(real_full)
 
 TOOLS_SPEC: list[dict[str, Any]] = [
     {
@@ -254,6 +380,8 @@ def _build_public_report_from_args(args: dict[str, Any]) -> tuple[WrappedReport,
     )
 
     forbid = _coerce_str_list(args.get("forbid"))
+    if args.get("home"):
+        _resolve_confined_path(str(args["home"]), mode="read", field="home")
     if bool(args.get("demo")):
         seed = int(args.get("seed", 2026))
         report = build_demo_report(seed=seed)
@@ -272,9 +400,14 @@ def _build_public_report_from_args(args: dict[str, Any]) -> tuple[WrappedReport,
         else:
             anchors = _parse_anchors([str(a) for a in anchors_arg], default_as_of=until)
 
-    home = Path(str(args["home"])).expanduser() if args.get("home") else None
+    home_raw = args.get("home") if args.get("home") else Path.home()
+    home = _resolve_confined_path(home_raw, mode="read", field="home")
     only = _coerce_str_list(args.get("only")) or None
-    import_upstream = _coerce_str_list(args.get("import_upstream"))
+    import_upstream_raw = _coerce_str_list(args.get("import_upstream"))
+    import_upstream = [
+        str(_resolve_confined_path(p, mode="read", field="import_upstream"))
+        for p in import_upstream_raw
+    ]
     extras = _parse_extra_paths(None, import_upstream)
     if only is not None and extras.get("upstream") and "upstream" not in {o.lower() for o in only}:
         only = list(only) + ["upstream"]
@@ -301,10 +434,14 @@ def _build_public_report_from_args(args: dict[str, Any]) -> tuple[WrappedReport,
 
     commits = []
     git_summary: dict[str, Any] | None = None
-    repo_roots = _coerce_str_list(args.get("repos"))
-    if repo_roots:
+    repo_roots_raw = _coerce_str_list(args.get("repos"))
+    if repo_roots_raw:
+        confined_repos = [
+            _resolve_confined_path(p, mode="read", field="repos")
+            for p in repo_roots_raw
+        ]
         commits, git_warnings = collect_git_commits(
-            roots=[Path(p).expanduser() for p in repo_roots],
+            roots=confined_repos,
             since=since,
             until=until,
             author=str(args["author"]).strip() if args.get("author") else None,
@@ -314,7 +451,8 @@ def _build_public_report_from_args(args: dict[str, Any]) -> tuple[WrappedReport,
     spend_records = []
     spend_summary: dict[str, Any] | None = None
     if args.get("spend"):
-        spend_records = load_spend_records(str(args["spend"]), since=since, until=until)
+        confined_spend = _resolve_confined_path(str(args["spend"]), mode="read", field="spend")
+        spend_records = load_spend_records(str(confined_spend), since=since, until=until)
         spend_summary = compute_spend_summary(
             spend_records=spend_records,
             models=dict(merged_models),
@@ -364,7 +502,8 @@ def _build_public_report_from_args(args: dict[str, Any]) -> tuple[WrappedReport,
 
 
 def _tool_adapters(args: dict[str, Any]) -> dict[str, Any]:
-    home = Path(str(args["home"])).expanduser() if args.get("home") else None
+    home_raw = args.get("home") if args.get("home") else Path.home()
+    home = _resolve_confined_path(home_raw, mode="read", field="home")
     adapters = load_adapters()
     rows: list[dict[str, Any]] = []
     for ad in adapters:
@@ -430,10 +569,11 @@ def _tool_export_pack(args: dict[str, Any]) -> dict[str, Any]:
     out_dir_raw = str(args.get("out_dir") or "").strip()
     if not out_dir_raw:
         raise ValueError("out_dir is required for ai_wrapped_export_pack.")
+    out_dir_safe = _resolve_confined_path(out_dir_raw, mode="write", field="out_dir")
     report, forbid, repo_patterns = _build_public_report_from_args(args)
     return export_creator_pack(
         report,
-        out_dir=out_dir_raw,
+        out_dir=out_dir_safe,
         extra_forbidden=forbid or None,
         forbidden_patterns=repo_patterns,
     )
@@ -447,10 +587,16 @@ def _tool_audit_privacy(args: dict[str, Any]) -> dict[str, Any]:
     if text is not None:
         content = str(text)
     else:
-        p = Path(str(file_path)).expanduser()
+        p = _resolve_confined_path(str(file_path), mode="read", field="file_path")
         if not p.exists() or not p.is_file():
             raise FileNotFoundError(f"File not found: {p.name}")
-        content = p.read_text(encoding="utf-8", errors="replace")
+        with p.open("rb") as fh:
+            raw = fh.read(MAX_AUDIT_FILE_BYTES + 1)
+        if len(raw) > MAX_AUDIT_FILE_BYTES:
+            raise ValueError(
+                f"File exceeds maximum audit size of {MAX_AUDIT_FILE_BYTES} bytes."
+            )
+        content = raw.decode("utf-8", errors="replace")
 
     forbid = _coerce_str_list(args.get("forbid")) or None
     patterns = _coerce_str_list(args.get("forbidden_patterns")) or None
@@ -705,6 +851,8 @@ def serve_stdio(stdin: Any = None, stdout: Any = None) -> int:
 
 def _run_self_test() -> int:
     """Run a fast in-memory self-test covering both Content-Length and newline framing."""
+    configured = _get_configured_roots()
+    adapter_args = {"home": configured[0]} if configured else {}
     requests = [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -714,7 +862,7 @@ def _run_self_test() -> int:
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
-            "params": {"name": "ai_wrapped_adapters", "arguments": {}},
+            "params": {"name": "ai_wrapped_adapters", "arguments": adapter_args},
         },
         {
             "jsonrpc": "2.0",
@@ -772,7 +920,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Run an in-memory protocol self-test (writes diagnostics to stderr only).",
     )
+    parser.add_argument(
+        "--allow-root",
+        action="append",
+        dest="allow_roots",
+        help=(
+            "Explicit allowed root directory for MCP read/write confinement (repeatable). "
+            "When set (or when AI_WRAPPED_MCP_ROOTS is set), BOTH read and write access "
+            "are strictly restricted to these roots."
+        ),
+    )
     args = parser.parse_args(argv)
+    configure_allowed_roots(args.allow_roots if args.allow_roots else None)
     if args.self_test:
         return _run_self_test()
     return serve_stdio()

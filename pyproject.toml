@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-wrapped"
-version = "0.1.0"
+version = "0.1.1"
 description = "100% offline, privacy-first Year in AI digest: tokens joined to git output and real cash across 24 adapters, Canva/Figma creator packs, and a zero-dependency MCP server."
 readme = "README.md"
 license = {text = "MIT"}

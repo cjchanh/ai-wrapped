@@ -28,7 +28,7 @@ Pre-release verification checklist for cutting a clean, honest, privacy-first `v
 - [x] Full repo clean-room scan confirms zero personal usernames/paths, zero emails, zero API keys/tokens, and zero non-public internal references.
 
 ## 5. Verification Gates Before Tagging `v0.1.0`
-- [x] Full automated test suite green (`pytest -v`: `84/84` passed, including `test_exporters_and_mcp.py`, fresh-clone 1-command offline demo test, and security hardening regression suite).
+- [x] Full automated test suite green (`pytest -v`: `163/163` passed, including 24-adapter coverage, `test_exporters_and_mcp.py` with MCP root confinement, `SECURITY.md` trust-boundary verification, fresh-clone 1-command offline demo test, and security hardening regression suite).
 - [x] Python 3.10 runtime compatibility verified (`compileall`, `demo --export-pack`, `export-pack --demo`, `mcp --self-test`, and `audit-privacy` all green on Python `3.10`).
 - [x] Creator pack & stdio MCP server verified (`canva_bulk_create.csv`, `share_digest.md`, `video_storyboard.json`, editable `1080x1920` `story_cards/*.svg`, fail-closed `PrivacyLeakError`, and `Content-Length` + newline JSON-RPC framing across all 4 MCP tools).
 - [x] Bytecode compile clean (`python3 -m compileall -q ai_wrapped examples tests`).

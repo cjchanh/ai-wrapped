@@ -182,6 +182,7 @@ def _read_lsp(proc: subprocess.Popen[bytes]) -> dict:
 def test_mcp_server_stdio_content_length_and_newline_framing(tmp_path: Path) -> None:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(REPO_ROOT)
+    env["AI_WRAPPED_MCP_ROOTS"] = str(tmp_path)
 
     # 1. Content-Length framing over real subprocess pipes
     proc = subprocess.Popen(
@@ -416,4 +417,284 @@ def test_csv_formula_injection_and_mcp_content_length_cap() -> None:
     assert msg2 is None
     assert mode2 == "content-length"
     assert is_eof2 is True
+
+
+def test_mcp_path_confinement_adversarial(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ai_wrapped.mcp_server import (
+        MAX_AUDIT_FILE_BYTES,
+        configure_allowed_roots,
+        handle_jsonrpc_message,
+    )
+
+    monkeypatch.delenv("AI_WRAPPED_MCP_ROOTS", raising=False)
+
+    allowed = tmp_path / "allowed"
+    outside = tmp_path / "outside"
+    sibling = tmp_path / "allowed_sibling"
+    allowed.mkdir()
+    outside.mkdir()
+    sibling.mkdir()
+
+    outside_file = outside / "outside.txt"
+    outside_file.write_text("clean text outside root\n", encoding="utf-8")
+
+    # Symlinks inside allowed pointing outside (existing dir, dangling target, existing file)
+    symlink_dir = allowed / "escape_dir"
+    symlink_dir.symlink_to(outside)
+    dangling_dir = allowed / "dangling_escape"
+    dangling_dir.symlink_to(outside / "future_escape")
+    symlink_file = allowed / "escape_file.txt"
+    symlink_file.symlink_to(outside_file)
+
+    # Oversized file (> 10 MiB) inside allowed root
+    oversized = allowed / "oversized.txt"
+    with oversized.open("wb") as fh:
+        fh.truncate(MAX_AUDIT_FILE_BYTES + 1)
+
+    # Valid leaky file inside allowed root (split secret literal)
+    leaky_file = allowed / "leaky.txt"
+    leaky_file.write_text(
+        "token=" + "sk-ant-" + "api03-9876543210abcdefghij\n",
+        encoding="utf-8",
+    )
+
+    def _call(tool: str, arguments: dict) -> dict:
+        resp = handle_jsonrpc_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": tool, "arguments": arguments},
+            }
+        )
+        assert resp is not None
+        return resp["result"]
+
+    configure_allowed_roots([allowed])
+    try:
+        # (a) out_dir outside allowed roots (and prefix-collision sibling) rejected
+        res_out = _call(
+            "ai_wrapped_export_pack",
+            {"demo": True, "out_dir": str(outside / "escaped_pack")},
+        )
+        assert res_out["isError"] is True
+        assert not (outside / "escaped_pack").exists()
+
+        res_sibling = _call(
+            "ai_wrapped_export_pack",
+            {"demo": True, "out_dir": str(sibling / "pack")},
+        )
+        assert res_sibling["isError"] is True
+        assert not (sibling / "pack").exists()
+
+        # (b) Symlinks inside allowed root pointing outside rejected (existing + dangling + file)
+        res_sym_dir = _call(
+            "ai_wrapped_export_pack",
+            {"demo": True, "out_dir": str(symlink_dir / "nested_pack")},
+        )
+        assert res_sym_dir["isError"] is True
+        assert not (outside / "nested_pack").exists()
+
+        res_dangling = _call(
+            "ai_wrapped_export_pack",
+            {"demo": True, "out_dir": str(dangling_dir / "nested_pack")},
+        )
+        assert res_dangling["isError"] is True
+        assert not (outside / "future_escape").exists()
+
+        res_sym_file = _call(
+            "ai_wrapped_audit_privacy",
+            {"file_path": str(symlink_file)},
+        )
+        assert res_sym_file["isError"] is True
+
+        # (c) file_path outside allowed roots (/etc/hosts and outside file) rejected
+        res_etc = _call("ai_wrapped_audit_privacy", {"file_path": "/etc/hosts"})
+        assert res_etc["isError"] is True
+
+        res_outside_f = _call("ai_wrapped_audit_privacy", {"file_path": str(outside_file)})
+        assert res_outside_f["isError"] is True
+
+        # (d) file_path > 10 MiB rejected (fail closed), while normal in-root file works
+        res_big = _call("ai_wrapped_audit_privacy", {"file_path": str(oversized)})
+        assert res_big["isError"] is True
+
+        res_ok_leak = _call("ai_wrapped_audit_privacy", {"file_path": str(leaky_file)})
+        assert res_ok_leak["isError"] is False
+        assert res_ok_leak["structuredContent"]["passed"] is False
+        assert res_ok_leak["structuredContent"]["finding_count"] >= 1
+
+        # (e) home override (and repos/spend/import_upstream + implicit home) outside allowed roots rejected
+        for tool in ("ai_wrapped_adapters", "ai_wrapped_summary"):
+            res_home = _call(tool, {"home": str(outside)})
+            assert res_home["isError"] is True
+            res_home_etc = _call(tool, {"home": "/etc"})
+            assert res_home_etc["isError"] is True
+            # Strict policy: omitting home must not implicitly bypass into Path.home()
+            res_implicit = _call(tool, {})
+            assert res_implicit["isError"] is True
+
+        res_pack_home = _call(
+            "ai_wrapped_export_pack",
+            {"out_dir": str(allowed / "pack_bad_home"), "home": str(outside)},
+        )
+        assert res_pack_home["isError"] is True
+        assert not (allowed / "pack_bad_home").exists()
+
+        res_repos = _call(
+            "ai_wrapped_summary",
+            {"home": str(allowed), "repos": [str(outside)]},
+        )
+        assert res_repos["isError"] is True
+
+        res_spend = _call(
+            "ai_wrapped_summary",
+            {"home": str(allowed), "spend": str(outside_file)},
+        )
+        assert res_spend["isError"] is True
+
+        res_upstream = _call(
+            "ai_wrapped_summary",
+            {"home": str(allowed), "import_upstream": [str(outside_file)]},
+        )
+        assert res_upstream["isError"] is True
+    finally:
+        configure_allowed_roots(None)
+
+
+def test_mcp_default_policy_and_cli_allow_root_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ai_wrapped.mcp_server import configure_allowed_roots, handle_jsonrpc_message
+
+    monkeypatch.delenv("AI_WRAPPED_MCP_ROOTS", raising=False)
+    configure_allowed_roots(None)
+
+    # 1. Default policy: writes confined to cwd, reads confined to [cwd, home]
+    cwd_dir = tmp_path / "work_cwd"
+    other_dir = tmp_path / "outside_cwd"
+    cwd_dir.mkdir()
+    other_dir.mkdir()
+    monkeypatch.chdir(cwd_dir)
+
+    resp_bad_write = handle_jsonrpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "ai_wrapped_export_pack",
+                "arguments": {"demo": True, "out_dir": str(other_dir / "pack")},
+            },
+        }
+    )
+    assert resp_bad_write is not None
+    assert resp_bad_write["result"]["isError"] is True
+    assert not (other_dir / "pack").exists()
+
+    resp_ok_write = handle_jsonrpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "ai_wrapped_export_pack",
+                "arguments": {"demo": True, "out_dir": str(cwd_dir / "pack_ok")},
+            },
+        }
+    )
+    assert resp_ok_write is not None
+    assert resp_ok_write["result"]["isError"] is False
+    assert (cwd_dir / "pack_ok" / "canva_bulk_create.csv").is_file()
+
+    resp_etc = handle_jsonrpc_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "ai_wrapped_audit_privacy",
+                "arguments": {"file_path": "/etc/hosts"},
+            },
+        }
+    )
+    assert resp_etc is not None
+    assert resp_etc["result"]["isError"] is True
+
+    # 2. Repeatable --allow-root CLI flag via real subprocess
+    root_a = tmp_path / "root_a"
+    root_b = tmp_path / "root_b"
+    root_a.mkdir()
+    root_b.mkdir()
+    clean_file = root_a / "clean.txt"
+    clean_file.write_text("1.2M Fresh I/O tokens\n", encoding="utf-8")
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(REPO_ROOT)
+    env.pop("AI_WRAPPED_MCP_ROOTS", None)
+
+    nl_requests = [
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "ai_wrapped_audit_privacy", "arguments": {"file_path": str(clean_file)}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "ai_wrapped_export_pack",
+                "arguments": {"demo": True, "out_dir": str(root_b / "pack")},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "ai_wrapped_export_pack",
+                "arguments": {"demo": True, "out_dir": str(other_dir / "denied")},
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "ai_wrapped_audit_privacy", "arguments": {"file_path": "/etc/hosts"}},
+        },
+    ]
+    nl_input = ("\n".join(json.dumps(r) for r in nl_requests) + "\n").encode("utf-8")
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ai_wrapped",
+            "mcp",
+            "--allow-root",
+            str(root_a),
+            "--allow-root",
+            str(root_b),
+        ],
+        input=nl_input,
+        capture_output=True,
+        env=env,
+        timeout=15,
+        check=True,
+    )
+    responses = [json.loads(ln) for ln in proc.stdout.decode("utf-8").splitlines() if ln.strip()]
+    assert len(responses) == 4
+    assert responses[0]["result"]["isError"] is False
+    assert responses[0]["result"]["structuredContent"]["passed"] is True
+    assert responses[1]["result"]["isError"] is False
+    assert (root_b / "pack" / "canva_bulk_create.csv").is_file()
+    assert responses[2]["result"]["isError"] is True
+    assert not (other_dir / "denied").exists()
+    assert responses[3]["result"]["isError"] is True
+
+    # Self-test still passes cleanly with --allow-root
+    rc_st = cli_main(["mcp", "--self-test", "--allow-root", str(root_a)])
+    assert rc_st == 0
+    configure_allowed_roots(None)
 

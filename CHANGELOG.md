@@ -5,6 +5,22 @@ All notable changes to `ai-wrapped` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-09
+
+### Security & Hardening
+- **MCP root confinement (`--allow-root` / `AI_WRAPPED_MCP_ROOTS`):** Confined `ai-wrapped mcp` read/write paths via `os.path.realpath()` (macOS `/var` -> `/private/var` safe, symlink-escape resistant) and enforced a fail-closed `10 MiB` (`MAX_AUDIT_FILE_BYTES`) cap in `ai_wrapped_audit_privacy`.
+- **Webhook & labeled secret redaction:** Extended `privacy.py` to redact Slack, Discord, Zapier, and Microsoft Teams webhook URLs (`[REDACTED_WEBHOOK]`) and explicit labeled secret assignments (`[REDACTED_SECRET]`) while preserving 40-char git commit SHAs with zero false positives.
+- **Security policy:** Added `SECURITY.md` documenting the local-only threat model, MCP stdio trust boundary, `--allow-root` / `AI_WRAPPED_MCP_ROOTS` configuration, read-only SQLite posture, and responsible disclosure.
+- **SQL identifier quoting & schema safety:** Standardized `quote_sqlite_ident` across `devin` and `goose` SQLite queries and clamped negative token counts to `0` in `TokenBucket.add()`.
+
+### Fixed
+- **Upstream deduplication rollup preservation:** Fixed `deduplicate_upstream_results` in `aggregator.py` so mixed fixtures containing both summary rollups (`daily_tokens`, `hourly_tokens`, `models`) and partial `events` preserve non-event hourly and model totals without dropping or double-counting.
+
+### Added & Improved
+- **24-adapter test suite & hardening regressions:** Added dedicated real-schema unit tests across all 24 adapters (`tests/test_adapter_coverage_all24.py`, including all 10 experimental adapters) verifying clean/populated `detect()`, `scan()`, corrupt-file resilience, and read-only guarantees, plus `tests/test_audit_v011_hardening.py`.
+- **CI hygiene & lint gates:** Upgraded `.github/workflows/ci.yml` with a deterministic pure-Python clean-room & secret pattern scan and critical `ruff` checks (`E9,F63,F7,F82`) alongside the 8-job Python `3.10`–`3.13` Ubuntu/macOS matrix.
+- **README visuals & trust docs:** Updated `README.md` with visual previews and an MCP Trust Boundary section.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

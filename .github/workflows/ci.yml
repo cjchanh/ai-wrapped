@@ -32,6 +32,73 @@ jobs:
       - name: Syntax-check all Python modules
         run: python -m compileall -q ai_wrapped examples tests
 
+      - name: Lint critical errors with ruff (CI-only dev tool)
+        run: |
+          pip install --quiet ruff
+          ruff check --select E9,F63,F7,F82 ai_wrapped tests examples
+
+      - name: Clean-room & secret pattern scan
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          root = Path(".")
+          home_path_re = re.compile(r"""['"](?:/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/)""")
+          personal_email_re = re.compile(
+              r"\b[A-Za-z0-9._%+-]+@(?:gmail|icloud|privaterelay\.appleid|yahoo|outlook|hotmail)\.com\b",
+              re.IGNORECASE,
+          )
+          external_cdn_re = re.compile(
+              r"https?://(?:fonts\.googleapis\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)",
+              re.IGNORECASE,
+          )
+          secret_patterns = [
+              ("anthropic_key", re.compile(r"\bsk-" + r"ant-[A-Za-z0-9_-]{16,}")),
+              ("openai_proj_key", re.compile(r"\bsk-" + r"proj-[A-Za-z0-9_-]{16,}")),
+              ("stripe_live_key", re.compile(r"\bsk_" + r"live_[A-Za-z0-9]{16,}")),
+              ("gitlab_pat", re.compile(r"\bgl" + r"pat-[A-Za-z0-9_-]{12,}")),
+              ("github_token", re.compile(r"\bgh" + r"p_[A-Za-z0-9]{20,}")),
+              ("github_fine_pat", re.compile(r"\bgithub_" + r"pat_[A-Za-z0-9_]{20,}")),
+              ("aws_access_key", re.compile(r"\bAK" + r"IA[0-9A-Z]{16}\b")),
+              ("google_api_key", re.compile(r"\bAI" + r"za[0-9A-Za-z_-]{30,}")),
+              ("slack_token", re.compile(r"\bxo" + r"x[baprs]-[0-9A-Za-z-]{10,}")),
+              ("private_key_block", re.compile(r"-----BEGIN " + r"(?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+              ("slack_webhook", re.compile(r"https://hooks\.slack\.com/services/" + r"T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{10,}")),
+          ]
+
+          scan_suffixes = {".py", ".md", ".html", ".svg", ".yml", ".yaml", ".toml", ".json", ".csv", ".txt"}
+          skip_dirs = {".git", ".pytest_cache", "__pycache__", ".venv", "venv", "build", "dist", "ai_wrapped.egg-info"}
+          violations: list[str] = []
+
+          for path in sorted(root.rglob("*")):
+              if not path.is_file():
+                  continue
+              if any(part in skip_dirs for part in path.parts):
+                  continue
+              if path.suffix.lower() not in scan_suffixes:
+                  continue
+              rel = path.as_posix()
+              text = path.read_text(encoding="utf-8", errors="replace")
+              for idx, line in enumerate(text.splitlines(), start=1):
+                  if (rel.startswith("ai_wrapped/") or rel.startswith("examples/")) and home_path_re.search(line):
+                      violations.append(f"{rel}:{idx}: hardcoded personal home path")
+                  if personal_email_re.search(line):
+                      violations.append(f"{rel}:{idx}: personal email domain")
+                  if rel.startswith("examples/") and external_cdn_re.search(line):
+                      violations.append(f"{rel}:{idx}: external CDN URL in offline example")
+                  for label, pat in secret_patterns:
+                      if pat.search(line):
+                          violations.append(f"{rel}:{idx}: literal {label} pattern")
+
+          if violations:
+              print("Clean-room / secret scan FAILED:")
+              for v in violations:
+                  print("  -", v)
+              raise SystemExit(1)
+          print("Clean-room & secret pattern scan PASSED.")
+          PY
+
       - name: Verify zero third-party runtime dependencies (AST check)
         run: |
           python - <<'PY'

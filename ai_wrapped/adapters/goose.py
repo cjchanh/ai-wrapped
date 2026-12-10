@@ -366,7 +366,8 @@ class GooseAdapter(BaseAdapter):
                 sel = [c for c in wanted if c in scols]
                 sess_map: dict[str, SessionRecord] = {}
 
-                for row in con.execute("SELECT " + ", ".join(sel) + " FROM sessions"):
+                sel_sql = ", ".join(quote_sqlite_ident(c) for c in sel)
+                for row in con.execute(f"SELECT {sel_sql} FROM sessions"):
                     rdict = {c: row[c] for c in sel}
                     sid = str(rdict["id"])
                     if sid in seen_sids:
@@ -432,7 +433,8 @@ class GooseAdapter(BaseAdapter):
                     if "session_id" in mcols and "role" in mcols:
                         content_col = "content_json" if "content_json" in mcols else ("content" if "content" in mcols else None)
                         sel_m = ["session_id", "role"] + ([content_col] if content_col else [])
-                        for row in con.execute("SELECT " + ", ".join(sel_m) + " FROM messages"):
+                        sel_m_sql = ", ".join(quote_sqlite_ident(c) for c in sel_m)
+                        for row in con.execute(f"SELECT {sel_m_sql} FROM messages"):
                             sid = str(row["session_id"])
                             srec = sess_map.get(sid)
                             if srec is None:
